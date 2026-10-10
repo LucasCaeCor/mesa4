@@ -229,11 +229,20 @@ export function CheckoutPage() {
 
   const total = subtotal + deliveryFee;
 
+  /* MESA4_CEP_LOOKUP_GUARD_V31
+   * Evita reconsulta quando o CEP e formatado apos um sucesso.
+   * Ignora resposta antiga caso o usuario ja esteja digitando outro CEP.
+   */
+  const lastRequestedCepRef = useRef("");
+  const currentCepDigitsRef = useRef("");
+
   const cepLookup = useMutation({
     mutationFn: (cep: string) =>
       api<CepResult>(`/address/cep/${cep.replace(/\D/g, "")}`),
-    onSuccess(data) {
+    onSuccess(data, requestedCep) {
+      if (currentCepDigitsRef.current !== requestedCep) return;
       deliveryQuote.reset();
+      currentCepDigitsRef.current = data.postalCode;
       setPostalCode(data.formattedPostalCode);
       setStreet(data.street);
       setNeighborhood(data.neighborhood);
@@ -244,24 +253,22 @@ export function CheckoutPage() {
     },
   });
 
-
   /* MESA4_AUTO_CEP_V30 */
   useEffect(() => {
-    const digits =
-      postalCode.replace(/\D/g, "");
-
+    const digits = postalCode.replace(/\D/g, "");
     if (digits.length !== 8) {
+      lastRequestedCepRef.current = "";
       return;
     }
+    if (lastRequestedCepRef.current === digits) return;
 
-    const timer =
-      window.setTimeout(() => {
-        cepLookup.mutate(digits);
-      }, 400);
+    const timer = window.setTimeout(() => {
+      if (lastRequestedCepRef.current === digits) return;
+      lastRequestedCepRef.current = digits;
+      cepLookup.mutate(digits);
+    }, 400);
 
-    return () => {
-      window.clearTimeout(timer);
-    };
+    return () => window.clearTimeout(timer);
   }, [postalCode]);
 
   const mutation = useMutation({
@@ -436,6 +443,8 @@ export function CheckoutPage() {
                     onChange={(event) => {
                       /* MESA4_CLEAR_ADDRESS_ON_CEP_V30 */
                       deliveryQuote.reset();
+                      currentCepDigitsRef.current = event.target.value.replace(/\D/g, "");
+                      cepLookup.reset();
                       setPostalCode(
                         event.target.value,
                       );
@@ -473,10 +482,6 @@ export function CheckoutPage() {
                     )}
                 </div>
               </div>
-
-              {cepLookup.error && (
-                <p className="error-text">{cepLookup.error.message}</p>
-              )}
 
               <div className="field-grid">
                 <label className="field full">
@@ -589,9 +594,24 @@ export function CheckoutPage() {
                   manualAddressOpen) && (
                   <div className="address-manual-help">
                     {cepLookup.error && (
-                      <p className="error-text">
-                        {cepLookup.error.message}
-                      </p>
+                      <>
+                        <p className="error-text">
+                          {cepLookup.error.message}
+                        </p>
+                        <button
+                          type="button"
+                          className="address-manual-link"
+                          disabled={cepLookup.isPending}
+                          onClick={() => {
+                            const digits = postalCode.replace(/\D/g, "");
+                            if (digits.length !== 8) return;
+                            lastRequestedCepRef.current = digits;
+                            cepLookup.mutate(digits);
+                          }}
+                        >
+                          Tentar consultar CEP novamente
+                        </button>
+                      </>
                     )}
 
                     {!manualAddressOpen && (
