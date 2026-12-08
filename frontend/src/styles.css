@@ -4061,3 +4061,71 @@
     width: 100%;
   }
 }
+
+/* MESA4_V33_STORE_CONTROL_STYLE: pausa real de pedidos, independente dos alertas */
+.admin-store-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 15px;
+  margin: 20px 0 4px;
+  padding: 18px 21px;
+  background: #22201c;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 16px;
+}
+.admin-store-control.paused {
+  background: rgba(130, 44, 44, .16);
+  border-color: rgba(255, 112, 112, .45);
+}
+.admin-store-control.enabled {
+  border-color: rgba(111, 202, 133, .25);
+}
+.admin-store-control-info {
+  display: flex;
+  flex: 1 1 290px;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+}
+.admin-store-control-info small {
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  font-size: 10px;
+  color: var(--muted);
+}
+.admin-store-control-info strong {
+  font-size: 18px;
+  color: #f7f2ea;
+}
+.admin-store-control-info span {
+  color: #c3bdb5;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.admin-store-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-width: 175px;
+  min-height: 48px;
+  padding: 11px 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 139, 139, .6);
+  background: #8e2d2d;
+  color: white;
+  font-weight: 700;
+}
+.admin-store-toggle.reopen {
+  border-color: rgba(122, 232, 155, .6);
+  background: #246d39;
+}
+.admin-store-toggle:hover:not(:disabled) { filter: brightness(1.12); }
+.admin-store-toggle:disabled { opacity: .5; cursor: not-allowed; }
+.admin-store-error { width: 100%; margin: 0; }
+@media (max-width: 800px) {
+  .admin-store-control { align-items: stretch; flex-direction: column; }
+  .admin-store-control-info { flex: auto; }
+  .admin-store-toggle { width: 100%; }
+}

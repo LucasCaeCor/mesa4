@@ -20,12 +20,14 @@ import {
   UserRound,
   X,
   Trash2,
+  PauseCircle,
+  PlayCircle,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { AdminNav } from "../components/AdminNav";
-import { adminApi, clearAndroidAdminSession } from "../lib/api";
+import { api, adminApi, clearAndroidAdminSession } from "../lib/api";
 import { formatMoney } from "../lib/format";
-import type { OrderStatus } from "../types";
+import type { OrderStatus, StoreResponse } from "../types";
 import {
   useNewOrderAlerts,
   useStoreOpenMode,
@@ -299,6 +301,41 @@ export function AdminDashboardPage() {
   const queryClient = useQueryClient();
   /* MESA4_STORE_OPEN_MODE */
   const storeMode = useStoreOpenMode();
+  /* MESA4_V33_MANUAL_STORE_TOGGLE — independente do modo de alertas sonoros. */
+  const storeStatus = useQuery({
+    queryKey: ["store"],
+    queryFn: () => api<StoreResponse>("/store", { cache: "no-store" }),
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
+  const toggleAcceptingOrders = useMutation({
+    mutationFn: (acceptingOrders: boolean) =>
+      adminApi<{ acceptingOrders: boolean }>(
+        "/admin/store/accepting-orders",
+        {
+          method: "PATCH",
+          body: JSON.stringify({ acceptingOrders }),
+        },
+      ),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["store"] }),
+        queryClient.invalidateQueries({ queryKey: ["admin-settings"] }),
+      ]),
+  });
+  const manuallyClosed = storeStatus.data?.settings?.acceptingOrders === false;
+  function changeStoreAcceptance() {
+    if (!storeStatus.data?.settings || toggleAcceptingOrders.isPending) return;
+    const next = !storeStatus.data.settings.acceptingOrders;
+    if (
+      !next &&
+      !window.confirm(
+        "Fechar a loja para novos pedidos?\n\nOs pedidos já recebidos continuarão no painel. A loja só voltará a receber pedidos quando você reabrir manualmente.",
+      )
+    ) return;
+    toggleAcceptingOrders.mutate(next);
+  }
   const [selectedOrderId, setSelectedOrderId] =
     useState<string | null>(null);
   const [whatsappPrompt, setWhatsappPrompt] =
@@ -598,8 +635,8 @@ export function AdminDashboardPage() {
             >
               <span className="store-mode-dot" />
               {storeMode.enabled
-                ? "Loja aberta"
-                : "Ativar modo loja"}
+                ? "Alertas ligados"
+                : "Ativar alertas"}
             </button>
 
             {storeMode.enabled && (
@@ -635,6 +672,52 @@ export function AdminDashboardPage() {
           </button>
         </div>
       </header>
+
+      <section
+        className={`admin-store-control ${manuallyClosed ? "paused" : "enabled"}`}
+        aria-live="polite"
+      >
+        <div className="admin-store-control-info">
+          <small>Recebimento de pedidos</small>
+          <strong>
+            {!storeStatus.data
+              ? "Status da loja indisponível"
+              : manuallyClosed
+                ? "Loja fechada manualmente"
+                : storeStatus.data.availability.isOpen
+                  ? "Loja aberta e recebendo pedidos"
+                  : "Loja habilitada, fora do horário"}
+          </strong>
+          <span>
+            {manuallyClosed
+              ? "Novos pedidos estão bloqueados. Os pedidos anteriores continuam normalmente."
+              : "O horário de funcionamento continua sendo respeitado, mesmo após reabrir."}
+          </span>
+        </div>
+        <button
+          type="button"
+          className={`admin-store-toggle ${manuallyClosed ? "reopen" : "pause"}`}
+          disabled={!storeStatus.data?.settings || toggleAcceptingOrders.isPending}
+          onClick={changeStoreAcceptance}
+        >
+          {manuallyClosed ? <PlayCircle size={20} /> : <PauseCircle size={20} />}
+          {toggleAcceptingOrders.isPending
+            ? "Salvando..."
+            : manuallyClosed
+              ? "Reabrir loja"
+              : "Fechar loja"}
+        </button>
+        {toggleAcceptingOrders.error && (
+          <p className="error-text admin-store-error">
+            {toggleAcceptingOrders.error.message}
+          </p>
+        )}
+        {storeStatus.isError && (
+          <p className="error-text admin-store-error">
+            Não foi possível consultar o funcionamento da loja. Confira a API.
+          </p>
+        )}
+      </section>
 {newOrderAlert.latestOrder && (
         <section
           className="new-order-alert"
@@ -848,15 +931,8 @@ export function AdminDashboardPage() {
                 <button
                   className="secondary whatsapp-manual-button"
                   type="button"
-                  disabled={
-                    !order.customerPhone ||
-                    order.whatsappOptIn === false
-                  }
-                  title={
-                    order.whatsappOptIn === false
-                      ? "O cliente não autorizou atualizações pelo WhatsApp"
-                      : "Abrir conversa com mensagem pronta"
-                  }
+                  disabled={!order.customerPhone}
+                  title="Abrir conversa manual com mensagem pronta"
                   onClick={() =>
                     openWhatsApp(order)
                   }
@@ -883,13 +959,6 @@ export function AdminDashboardPage() {
                   </button>
                 )}
 </div>
-
-              {order.whatsappOptIn === false && (
-                <small className="whatsapp-consent-warning">
-                  O cliente não autorizou atualizações
-                  pelo WhatsApp.
-                </small>
-              )}
 
               {deleteOrder.error && (
                 <p className="error-text">
@@ -1247,11 +1316,7 @@ export function AdminDashboardPage() {
 <button
                 className="primary"
                 type="button"
-                disabled={
-                  !selectedOrder.customerPhone ||
-                  selectedOrder.whatsappOptIn ===
-                    false
-                }
+                disabled={!selectedOrder.customerPhone}
                 onClick={() =>
                   openWhatsApp(selectedOrder)
                 }

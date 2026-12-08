@@ -1527,6 +1527,39 @@ app.get("/admin/me", { preHandler: app.authenticateAdmin }, async (request) => (
     },
   );
 
+  /* MESA4_V33_MANUAL_STORE_ENDPOINT — alterna só os pedidos, sem alterar Pix ou horários. */
+  app.patch(
+    "/admin/store/accepting-orders",
+    { preHandler: app.authenticateAdmin },
+    async (request) => {
+      const { acceptingOrders } = z.object({
+        acceptingOrders: z.boolean(),
+      }).parse(request.body);
+      const current = await prisma.storeSettings.findUnique({
+        where: { singletonKey: "default" },
+      });
+      if (!current) {
+        throw new HttpError(
+          503,
+          "As configurações da loja não foram encontradas",
+          "STORE_SETTINGS_NOT_FOUND",
+        );
+      }
+      const updated = await prisma.storeSettings.update({
+        where: { singletonKey: "default" },
+        data: { acceptingOrders },
+      });
+      await audit(
+        request,
+        acceptingOrders ? "REOPEN_STORE" : "CLOSE_STORE",
+        "STORE_SETTINGS",
+        updated.id,
+        { acceptingOrders },
+      );
+      return { acceptingOrders: updated.acceptingOrders };
+    },
+  );
+
   app.get("/admin/settings", { preHandler: app.authenticateAdmin }, async () => prisma.storeSettings.findUnique({ where: { singletonKey: "default" } }));
   app.put("/admin/settings", { preHandler: app.authenticateAdmin }, async (request) => {
     const input = settingsSchema.parse(request.body);
@@ -1557,8 +1590,8 @@ app.get("/admin/me", { preHandler: app.authenticateAdmin }, async (request) => (
 
     const settings = await prisma.storeSettings.upsert({
       where: { singletonKey: "default" },
-      update: { ...input, instagramUrl: input.instagramUrl || undefined, logoUrl: input.logoUrl || undefined, heroImageUrl: input.heroImageUrl || undefined },
-      create: { singletonKey: "default", ...input, instagramUrl: input.instagramUrl || undefined, logoUrl: input.logoUrl || undefined, heroImageUrl: input.heroImageUrl || undefined },
+      update: { ...input, acceptingOrders: currentSettings?.acceptingOrders ?? false, instagramUrl: input.instagramUrl || undefined, logoUrl: input.logoUrl || undefined, heroImageUrl: input.heroImageUrl || undefined },
+      create: { singletonKey: "default", ...input, acceptingOrders: currentSettings?.acceptingOrders ?? false, instagramUrl: input.instagramUrl || undefined, logoUrl: input.logoUrl || undefined, heroImageUrl: input.heroImageUrl || undefined },
     });
     await audit(request, "UPDATE", "SETTINGS", settings.id, input);
     return settings;

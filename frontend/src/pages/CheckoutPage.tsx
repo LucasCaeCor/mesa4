@@ -337,7 +337,7 @@ export function CheckoutPage() {
     mutation.mutate({
       customerName: form.get("name"),
       customerPhone: form.get("phone"),
-      whatsappOptIn: form.get("whatsappOptIn") === "on",
+      whatsappOptIn: false, // MESA4_V33_CHECKOUT_WITHOUT_WHATSAPP_CHECKBOX
       paymentMethod,
       cashChangeForCents:
         paymentMethod === "CASH" &&
@@ -416,20 +416,6 @@ export function CheckoutPage() {
 
           </div>
 
-
-          <label className="whatsapp-opt-in">
-            <input
-              name="whatsappOptIn"
-              type="checkbox"
-            />
-            <span>
-              <strong>Receber atualizações pelo WhatsApp</strong>
-              <small>
-                A Mesa IV Burgers poderá avisar sobre pagamento,
-                preparo, saída para entrega e conclusão deste pedido.
-              </small>
-            </span>
-          </label>
 
           {fulfillment === "DELIVERY" && (
             <>
@@ -1172,9 +1158,9 @@ export function CheckoutPage() {
           {!store.isLoading &&
             !isStoreOpen && (
               <p className="store-closed-checkout">
-                A loja está fechada agora. Os pedidos
-                são liberados automaticamente dentro
-                do horário configurado.
+                {store.data?.availability.reason === "MANUALLY_CLOSED"
+                  ? "A loja pausou o recebimento de pedidos. Volte em breve!"
+                  : "A loja está fora do horário de funcionamento. Os pedidos serão liberados no próximo horário de abertura."}
               </p>
             )}
 

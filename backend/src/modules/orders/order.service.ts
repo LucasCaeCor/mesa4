@@ -178,14 +178,27 @@ export async function createOrder(input: CreateOrderInput) {
       ? `manual-pix-${publicId}`
       : `pix-${publicId}`
     : `${input.paymentMethod.toLowerCase()}-${publicId}`;
+  /* MESA4_V33_RECHECK_STORE_BEFORE_CREATE: evita pedidos que ficaram em processamento após a pausa. */
+  const latestStore = await prisma.storeSettings.findUnique({
+    where: { singletonKey: "default" },
+    select: { acceptingOrders: true },
+  });
+  if (latestStore?.acceptingOrders !== true) {
+    throw new HttpError(
+      409,
+      "A loja foi fechada manualmente antes da finalização do pedido",
+      "STORE_CLOSED",
+    );
+  }
   const order = await prisma.order.create({
     data: {
       publicId,
       trackingTokenHash: hashTrackingToken(trackingToken),
       customerName: input.customerName,
       customerPhone: input.customerPhone.replace(/\D/g, ""),
-      whatsappOptIn: input.whatsappOptIn,
-      whatsappOptInAt: input.whatsappOptIn ? new Date() : undefined,
+      /* MESA4_V33_NO_AUTOMATIC_WHATSAPP: retirada a oferta de opt-in no checkout. */
+      whatsappOptIn: false,
+      whatsappOptInAt: undefined,
       customerEmail:
         input.customerEmail?.toLowerCase() ??
         `pedido.${publicId.toLowerCase()}@mesaiv.online`,

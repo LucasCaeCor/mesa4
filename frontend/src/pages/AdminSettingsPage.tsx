@@ -320,8 +320,8 @@ export function AdminSettingsPage() {
       defaultPrepMinutes: Number(
         form.get("prepMinutes"),
       ),
-      acceptingOrders:
-        form.get("acceptingOrders") === "on",
+      // MESA4_V33_SETTINGS_PRESERVE_ACCEPTANCE: controle próprio no painel de pedidos.
+      acceptingOrders: settings.data?.acceptingOrders ?? false,
       pixEnabled: pixUnlocked
         ? form.get("pixEnabled") === "on"
         : settings.data?.pixEnabled ?? false,
@@ -744,17 +744,6 @@ export function AdminSettingsPage() {
                 }
               />{" "}
               Calcular entrega por distância
-            </label>
-
-            <label>
-              <input
-                name="acceptingOrders"
-                type="checkbox"
-                defaultChecked={
-                  s.acceptingOrders
-                }
-              />{" "}
-              Aceitando pedidos
             </label>
 
             <label>
